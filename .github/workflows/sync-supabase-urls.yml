@@ -29,7 +29,15 @@ jobs:
           done
 
           api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF"
-          call() { curl --fail-with-body -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "$@"; }
+          # Prints Supabase's own error message when a request is refused.
+          call() {
+            local out status
+            out=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "$@")
+            status=${out##*$'\n'}
+            out=${out%$'\n'*}
+            if [[ "$status" != 2* ]]; then echo "::error::Supabase replied $status: $out" >&2; return 1; fi
+            printf '%s' "$out"
+          }
 
           # Trim spaces and trailing slashes, drop blanks and duplicates.
           origins=$(jq -cn --arg v "$ALLOWED_ORIGINS" '$v | split("[,\n]"; "") | map(gsub("^\\s+|\\s+$"; "") | sub("/+$"; "")) | map(select(length > 0)) | unique')
@@ -59,6 +67,10 @@ jobs:
           if jq -e 'index("https://*.vercel.app")' <<<"$origins" >/dev/null; then
             echo "::warning::https://*.vercel.app was not added to redirect URLs (it would allow anyone's Vercel site). List each school address."
           fi
+
+          # Accept SITE_URL typed with or without https://
+          SITE_URL=$(tr -d '[:space:]' <<<"$SITE_URL")
+          if [[ -n "$SITE_URL" && "$SITE_URL" != http* ]]; then SITE_URL="https://$SITE_URL"; fi
 
           body=$(jq -cn --arg list "$merged" --arg site "${SITE_URL%/}" '{uri_allow_list: $list} + (if $site != "" then {site_url: $site} else {} end)')
           call -X PATCH "$api/config/auth" -d "$body" >/dev/null
