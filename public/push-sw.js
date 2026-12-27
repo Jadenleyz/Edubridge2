@@ -11,8 +11,8 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'School notification';
   const options = {
     body: payload.body || '',
-    icon: '/pwa-192x192.png',
-    badge: '/pwa-192x192.png',
+    icon: '/api/icon?size=192',
+    badge: '/api/icon?size=192',
     tag: payload.tag || undefined,
     data: { url: payload.url || '/' },
   };
