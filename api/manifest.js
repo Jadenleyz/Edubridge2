@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   const school = await getSchool(req);
   const name = school?.name || process.env.VITE_SCHOOL_NAME || 'School Portal';
   // The logo address changes the icon address, so a new logo is picked up.
-  const v = encodeURIComponent(String(school?.logo_url || '').split('/').pop() || 'default');
+  const v = encodeURIComponent(String(school?.logo_url || '').split('/').pop() || name);
   const icon = (size, purpose) => ({
     src: `/api/icon?size=${size}${purpose === 'maskable' ? '&maskable=1' : ''}&v=${v}`,
     sizes: `${size}x${size}`,
