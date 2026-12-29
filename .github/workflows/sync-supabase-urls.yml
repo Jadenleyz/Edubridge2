@@ -29,14 +29,18 @@ jobs:
           done
 
           api="https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF"
-          # Prints Supabase's own error message when a request is refused.
+          # Prints the response only when it worked. On failure, shows Supabase's own error message in the log.
           call() {
-            local out status
-            out=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "$@")
-            status=${out##*$'\n'}
-            out=${out%$'\n'*}
-            if [[ "$status" != 2* ]]; then echo "::error::Supabase replied $status: $out" >&2; return 1; fi
-            printf '%s' "$out"
+            local out code
+            out=$(mktemp)
+            code=$(curl -sS -o "$out" -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "$@") || code=000
+            if [[ ! "$code" =~ ^2 ]]; then
+              echo "::error::Supabase refused the request (HTTP $code): $(jq -r '.message // .error // .' "$out" 2>/dev/null | head -c 1000 | tr '\n' ' ')" >&2
+              rm -f "$out"
+              return 1
+            fi
+            cat "$out"
+            rm -f "$out"
           }
 
           # Trim spaces and trailing slashes, drop blanks and duplicates.
@@ -72,6 +76,7 @@ jobs:
           SITE_URL=$(tr -d '[:space:]' <<<"$SITE_URL")
           if [[ -n "$SITE_URL" && "$SITE_URL" != http* ]]; then SITE_URL="https://$SITE_URL"; fi
 
+          echo "Saving $(tr ',' '\n' <<<"$merged" | wc -l) redirect URLs (${#merged} characters)."
           body=$(jq -cn --arg list "$merged" --arg site "${SITE_URL%/}" '{uri_allow_list: $list} + (if $site != "" then {site_url: $site} else {} end)')
           call -X PATCH "$api/config/auth" -d "$body" >/dev/null
 
