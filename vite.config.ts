@@ -100,7 +100,10 @@ export default defineConfig(({mode}) => {
         manifest: false,
         workbox: {
           importScripts: ['/push-sw.js'],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // Files are fetched one by one before the app can open without internet, so leave out the old
+          // font format and alphabets the app does not use. Latin-ext stays: it has the naira sign.
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/offline\.html$/, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/\.well-known\//],
           runtimeCaching,
